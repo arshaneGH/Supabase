@@ -201,7 +201,7 @@ function pickType(t){const B=S.B;if(S.p.role=='sales'&&!B.cust)return toast('請
 
 // 第二步（活動演出）：日期時間、地點、簡介、需求、活動類型
 function v2(){const B=S.B,rush=isRush(B.s),bad=k=>B.bad&&B.bad[k]?' bad':'';
-  const types=EVENT_TYPES.map(([n,ic])=>`<button class="chip${B.etys.includes(n)?' on':''}" onclick="toggleEty('${n}')">${ic} ${n}</button>`).join('');
+  const types=EVENT_TYPES.map(([n,ic])=>`<button class="chip${B.etys.includes(n)?' on':''}" onclick="toggleEty('${n}')">${B.etys.includes(n)?'✓ ':''}${ic} ${n}</button>`).join('');
   const tiles=Object.keys(SVC).map(n=>{const v=SVC[n],on=B.needs.includes(n),im=okUrl(CFG.serviceImages&&CFG.serviceImages[n]);
     return`<label class="svc${on?' on':''}"><input type="checkbox" ${on?'checked':''} onchange="toggleNeed('${n}',this.checked)">${im?`<img src="${esc(im)}" alt="">`:`<span class="ic">${v.ic}</span>`}<b>${n}</b><span class="mu">${v.d}</span></label>`}).join('');
   return`<div class="card notice"><p>低消：低消可由不同租借品項加總計算，詳情請洽客服</p><p>請於活動 7 天前預訂</p><p>註：工作繁忙 請提早預約，七日內 “急單” 另收10% 處理費</p></div>
@@ -210,7 +210,7 @@ function v2(){const B=S.B,rush=isRush(B.s),bad=k=>B.bad&&B.bad[k]?' bad':'';
 <div class="row"><label>預估人數 <input class="${bad('people').trim()}" type="number" min="1" value="${esc(B.people)}" oninput="S.B.people=this.value"></label><label style="flex:1;min-width:260px">活動地點 <input class="${bad('loc').trim()}" style="width:100%" value="${esc(B.loc)}" oninput="S.B.loc=this.value" placeholder="縣市、場地名稱"></label></div>
 <label>活動簡介<br><textarea rows="3" oninput="S.B.brief=this.value" placeholder="活動性質、流程、有無表演或致詞…">${esc(B.brief)}</textarea></label>
 <div class="row" style="margin:14px 0 4px"><h3 style="margin:0">需要哪些服務？（可複選）</h3><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" ${Object.keys(SVC).every(n=>B.needs.includes(n))?'checked':''} onchange="toggleAllNeeds(this.checked)"> 全選</label></div><div class="svc-grid${bad('needs')}">${tiles}</div><p class="mu">樂手老師、歌者老師、樂團為人員與演出服務，由專人另行報價。</p>
-<h3 style="margin-top:14px">活動類型（可複選）</h3><p class="mu">可選擇多種類型，系統會依您選的類型建議器材配置。</p><div class="row${bad('ety')}">${types}</div>
+<h3 style="margin-top:14px">活動類型（可複選）</h3><p class="mu">可以選擇多種類型，點一下選取、再點一下取消。${B.etys.length?`<b>已選 ${B.etys.length} 項</b>`:''}</p><div class="row${bad('ety')}">${types}</div>
 ${B.err&&B.step==2?`<p class="er" id="err2"><b>⚠ ${esc(B.err)}</b></p>`:''}
 <div class="row"><button onclick="step(1)">上一步</button><button class="pr" onclick="infoNext()">下一步</button></div></div>`}
 function toggleEty(n){const a=S.B.etys.filter(x=>x!=n);S.B.etys=(a.length==S.B.etys.length?a.concat(n):a).sort((x,y)=>EVENT_TYPES.findIndex(t=>t[0]==x)-EVENT_TYPES.findIndex(t=>t[0]==y));render()}
