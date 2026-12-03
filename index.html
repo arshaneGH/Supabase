@@ -48,6 +48,10 @@ a.btn{display:inline-block;text-decoration:none;font:inherit;border:1px solid va
 .hero{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:var(--bg);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:56px}
 .pc summary,.card details summary{cursor:pointer;color:var(--ac);margin:6px 0}.pc h4{font-size:14px;margin:10px 0 6px}.price{font-size:15px}
 .chip{border-radius:99px}.chip.on{background:var(--ac);color:var(--ax);border-color:var(--ac)}
+.locked h4,.pc h4{font-size:14px;margin:12px 0 6px}.vlist .hero{height:200px}
+.pc .hero{height:200px;aspect-ratio:auto}
+.doc-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.logo{max-height:56px;max-width:180px;object-fit:contain}
+.wordmark{font-weight:700;border:2px solid var(--ac);color:var(--ac);padding:6px 12px;border-radius:6px}
 </style></head><body>
 <header class="noprint"><b>音響器材租賃暨報價管理平台</b><span class="sp"></span><span id="who" class="mu"></span><button id="out" style="display:none" onclick="logout()">登出</button></header>
 <nav id="nav" class="noprint"></nav><main id="app"><noscript><div class="card">請開啟瀏覽器的 JavaScript 才能使用本網站。</div></noscript></main><div id="toast" role="status"></div>
@@ -62,6 +66,8 @@ window.addEventListener('load',function(){setTimeout(function(){var a=document.g
 // ====== 設定：換成你的 Supabase 專案（Project Settings → API）。anon key 本來就是公開的，安全性由資料庫 RLS 負責 ======
 const CFG={url:'https://hlpwvgcnajyawjctjdel.supabase.co',key:'sb_publishable_n8Z3n8H4ZxkTu3zynQLQHQ_kchkEbkb',
   company:'獨奏燈光音響', // 乙方名稱
+  logo:'', // 選填：公司 logo（圖片網址，或與 index.html 放同一資料夾的檔名，例如 'logo.png'）；沒填則顯示公司名稱
+  serviceImages:{}, // 選填：服務項目照片，例如 {'音響':'https://…/audio.jpg'}，沒填就顯示圖示
   contact:{email:'labisayun@gmail.com',phone:'02-1234-5678',line:'https://line.me/R/ti/p/@640pucjc'}}; // 請把 LINE 連結換成實際網址
 
 const RL={member:'會員',sales:'銷售窗口',owner:'老闆',super_admin:'最高管理者'};
@@ -78,7 +84,7 @@ async function run(p){const r=await p;if(r.error){toast(errMsg(r.error.message))
 async function act(fn){try{await fn()}catch(e){console.error(e)}}
 
 let sb,S={user:null,p:null,view:'',eq:[],fees:[],pk:[],hol:{},av:{},Q:[],B:newB(),SE:null,members:[],isc:{},exTag:'全部',tagList:['全部'],signing:false,contact:false,D:null,prev:'mine'};
-function newB(){return{type:'',step:1,s:'',e:'',st:'',et:'',sess:1,loc:'',brief:'',people:'',needs:['音響'],pk:'',it:{},fe:{},note:'',from:'',cust:'',saved:'',savedNo:'',skipPk:false}}
+function newB(){return{type:'',step:1,s:'',e:'',st:'',et:'',ety:'',sess:1,loc:'',brief:'',people:'',needs:['音響'],pk:'',it:{},fe:{},note:'',from:'',cust:'',saved:'',savedNo:'',skipPk:false}}
 const price=e=>Array.isArray(e.equipment_prices)?e.equipment_prices[0]:e.equipment_prices;
 
 // ---------- 登入 ----------
@@ -104,7 +110,7 @@ async function signup(){await act(async()=>{const d=await run(sb.auth.signUp({em
 async function logout(){await sb.auth.signOut()}
 
 async function loadCatalog(){
-  S.eq=await run(sb.from('equipment').select('id,name,image_url,total_quantity,category:equipment_categories(name),equipment_prices(weekday_price,holiday_price,session_price)').eq('is_active',true).order('name'));
+  S.eq=await run(sb.from('equipment').select('id,name,image_url,event_selectable,total_quantity,category:equipment_categories(name),equipment_prices(weekday_price,holiday_price,session_price)').eq('is_active',true).order('name'));
   S.pk=await run(sb.from('event_packages').select('*,event_package_items(equipment_id,quantity)').order('sort'));
   S.fees=await run(sb.from('extra_fee_types').select('*').eq('is_active',true).order('name'));
   S.hol={};(await run(sb.from('holidays').select('*'))).forEach(h=>S.hol[h.holiday_date]=h.is_holiday);
@@ -141,6 +147,9 @@ const okUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
 const thumb=e=>okUrl(e.image_url)?`<img class="th" src="${esc(e.image_url)}" alt="${esc(e.name)}" loading="lazy">`:`<span class="th">${ICON[e.category?.name]||'📦'}</span>`;
 const isRush=d=>!!d&&(new Date(d+'T00:00:00')-new Date(new Date().toDateString()))/864e5<7;
 const CATS=['音響','燈光','投影','舞台','樂器與配件','其他'];
+const EVENT_TYPES=[['演唱會','🎤'],['公家部門活動規劃','🏛️'],['公關企劃','📣'],['校園藝文活動','🎓'],['節慶演出','🏮'],['講座','🗣️'],['春酒尾牙','🍻'],['婚宴','💒'],['駐唱演出','🎸'],['戶外錄音','🎙️'],['電視直播轉播','📺'],['其他','✨']];
+const logoSrc=()=>{if(!CFG.logo)return'';try{return okUrl(new URL(CFG.logo,document.baseURI).href)}catch(e){return''}};
+const logoHtml=()=>{const u=logoSrc();return u?`<img class="logo" src="${esc(u)}" alt="${esc(CFG.company)}">`:`<div class="logo wordmark">${esc(CFG.company)}</div>`};
 const nl=s=>esc(s).replace(/\n/g,'<br>');
 const tierFor=n=>n<50?'t1':n<=250?'t2':n<=500?'t3':'t4';
 const bt=p=>p.budget_max?`NT$${p.budget_min.toLocaleString()}–${p.budget_max.toLocaleString()}`:`NT$${p.budget_min.toLocaleString()} 以上`;
@@ -168,7 +177,7 @@ const TERMS=[
 '19- 甲方未依約規定 如期支付乙方報酬時,甲方須按延遲日 每日而外支付延遲給付金額５％之違約金。',
 '20-除甲方委託乙方代為申請授權外 ,約內使用之影片 ,音樂,, 照片, 設計,伴唱 ,線上資源 ,直轉播內容皆須由甲方取得使用授權 ,乙方無須對使用負責與無檢核義務。',
 '21- 甲乙雙方因本契約所生之糾紛,雙方合意以 台灣新竹地方法院 為第一審管轄法院。'];
-const DOC_CSS='body{font:14px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;max-width:820px;margin:20px auto;padding:0 12px;color:#111}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.r{text-align:right}.mu{color:#666;font-size:12px}.er{color:#b91c1c}p{margin:6px 0}';
+const DOC_CSS='body{font:14px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;max-width:820px;margin:20px auto;padding:0 12px;color:#111}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}.r{text-align:right}.mu{color:#666;font-size:12px}.er{color:#b91c1c}p{margin:6px 0}.doc-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.logo{max-height:56px;max-width:180px;object-fit:contain}.wordmark{font-weight:700;border:2px solid #0f766e;color:#0f766e;padding:6px 12px;border-radius:6px}';
 
 const eqDays=()=>days(S.B.s,S.B.e);
 function lineOf(e,q){const B=S.B,p=price(e);return B.type=='rental'?days(B.s,B.e).reduce((a,d)=>a+(isH(d)?+p.holiday_price:+p.weekday_price),0)*q:p.session_price*q*(+B.sess||1)}
@@ -187,7 +196,7 @@ function v1(){const cu=S.p.role=='sales'?`<div class="card"><label>客戶 <selec
 function pickType(t){const B=S.B;if(S.p.role=='sales'&&!B.cust)return toast('請先選擇客戶');B.type=t;B.step=t=='event'?2:4;render();window.scrollTo(0,0)}
 
 // 第二步（活動演出）：日期時間、地點、簡介、需求
-function v2(){const B=S.B,rush=isRush(B.s);
+function v2(){const B=S.B,rush=isRush(B.s),types=EVENT_TYPES.map(([n,ic])=>`<button class="chip${B.ety==n?' on':''}" onclick="S.B.ety='${n}';render()">${ic} ${n}</button>`).join('');
   const tiles=Object.keys(SVC).map(n=>{const v=SVC[n],on=B.needs.includes(n),im=okUrl(CFG.serviceImages&&CFG.serviceImages[n]);
     return`<label class="svc${on?' on':''}"><input type="checkbox" ${on?'checked':''} onchange="toggleNeed('${n}',this.checked)">${im?`<img src="${esc(im)}" alt="">`:`<span class="ic">${v.ic}</span>`}<b>${n}</b><span class="mu">${v.d}</span></label>`}).join('');
   return`<div class="card notice"><p>低消：低消可由不同租借品項加總計算，詳情請洽客服</p><p>請於活動 7 天前預訂</p><p>註：工作繁忙 請提早預約，七日內 “急單” 另收10% 處理費</p></div>
@@ -196,53 +205,50 @@ ${rush?'<p class="wn"><b>所選日期在七日內，屬「急單」，另收 10%
 <div class="row"><label>預估人數 <input type="number" min="1" value="${esc(B.people)}" oninput="S.B.people=this.value"></label><label style="flex:1;min-width:260px">活動地點 <input style="width:100%" value="${esc(B.loc)}" oninput="S.B.loc=this.value" placeholder="縣市、場地名稱"></label></div>
 <label>活動簡介<br><textarea rows="3" oninput="S.B.brief=this.value" placeholder="活動性質、流程、有無表演或致詞…">${esc(B.brief)}</textarea></label>
 <h3 style="margin-top:14px">需要哪些服務？（可複選）</h3><div class="svc-grid">${tiles}</div><p class="mu">樂手老師、歌者老師、樂團為人員與演出服務，由專人另行報價。</p>
+<h3 style="margin-top:14px">活動類型（單選）</h3><p class="mu">系統會依活動類型為您建議器材配置。</p><div class="row">${types}</div>
 <div class="row"><button onclick="step(1)">上一步</button><button class="pr" onclick="infoNext()">下一步</button></div></div>`}
 function setDt(v){S.B.s=v;if(!S.B.e||S.B.e<v)S.B.e=v;render()}
 function toggleNeed(n,on){const a=S.B.needs.filter(x=>x!=n);S.B.needs=on?a.concat(n):a;render()}
 function infoNext(){const B=S.B;if(!B.s||!B.st)return toast('請選擇活動開始的日期與時間');if(!B.e||!B.et)return toast('請選擇活動結束的日期與時間');
   if(B.s+'T'+B.st>=B.e+'T'+B.et)return toast('結束時間必須晚於開始時間');if(days(B.s,B.e).length>60)return toast('活動最長 60 天');
-  if(!B.loc.trim())return toast('請填寫活動地點');if(!(+B.people>0))return toast('請填寫預估人數');if(!B.needs.length)return toast('請至少選擇一項服務');
+  if(!B.loc.trim())return toast('請填寫活動地點');if(!(+B.people>0))return toast('請填寫預估人數');if(!B.needs.length)return toast('請至少選擇一項服務');if(!B.ety)return toast('請選擇活動類型');
   if(B.skipPk||!B.needs.some(n=>NEEDS[n])){B.step=4;return refreshAvail()}step(3)}
 
-// 第三步（活動演出）：建議配置（可左右滑動；含器材照片、活動範例、租借須知）
-const TIERICON={t1:'🎤',t2:'🔊',t3:'🎛️',t4:'🎆'};
-function v3(){const B=S.B,tk=tierFor(+B.people||0),idx=S.pk.findIndex(p=>p.tier_key==tk),cats=B.needs.map(n=>NEEDS[n]).filter(Boolean),c=CFG.contact;
-  const list=S.pk.filter((p,i)=>idx<0||Math.abs(i-idx)<=1);
-  S.tagList=['全部'].concat([...new Set(list.flatMap(p=>(p.examples||[]).map(x=>x.tag).filter(Boolean)))]);
-  if(!S.tagList.includes(S.exTag))S.exTag='全部';
-  const cards=list.map(p=>{const its=p.event_package_items.map(x=>({e:S.eq.find(q=>q.id==x.equipment_id),q:x.quantity})).filter(x=>x.e&&cats.includes(x.e.category?.name)),sub=its.reduce((a,x)=>a+price(x.e).session_price*x.q,0),rec=p.tier_key==tk;
+// 第三步（活動演出）：依活動類型建議配置（由上而下排列；含器材照片、活動範例、租借須知）
+function v3(){const B=S.B,cats=B.needs.map(n=>NEEDS[n]).filter(Boolean),c=CFG.contact,icon=(EVENT_TYPES.find(x=>x[0]==B.ety)||['','🎚️'])[1];
+  let list=S.pk.filter(p=>p.event_type==B.ety);if(!list.length)list=S.pk.filter(p=>p.event_type=='其他');
+  const cards=list.map(p=>{const its=p.event_package_items.map(x=>({e:S.eq.find(q=>q.id==x.equipment_id),q:x.quantity})).filter(x=>x.e&&cats.includes(x.e.category?.name)),sub=its.reduce((a,x)=>a+price(x.e).session_price*x.q,0);
     const hi=okUrl(p.image_url)||okUrl((its.find(x=>okUrl(x.e.image_url))||{e:{}}).e.image_url);
-    const ex=(p.examples||[]).filter(x=>S.exTag=='全部'||x.tag==S.exTag).map(x=>`<div class="ex">${okUrl(x.image_url)?`<img src="${esc(x.image_url)}" alt="" loading="lazy">`:'<span class="th">🎬</span>'}<div><b>${esc(x.title)}</b>${x.tag?` <span class="bd mu">${esc(x.tag)}</span>`:''}<div class="mu">${esc(x.desc)}</div></div></div>`).join('');
-    const names=its.slice(0,5).map(x=>esc(x.e.name)+' ×'+x.q).join('、')+(its.length>5?' 等 '+its.length+' 項':'');
-    return`<div class="pc card">${hi?`<img class="hero" src="${esc(hi)}" alt="${esc(p.name)}" loading="lazy">`:`<div class="hero">${TIERICON[p.tier_key]||'🎚️'}</div>`}
-<div class="row" style="margin:6px 0 0"><h3 style="margin:0">${esc(p.name)}</h3>${rec?'<span class="bd ok">最符合您的人數</span>':''}</div><div class="mu">建議預算 ${bt(p)}</div><p style="margin:4px 0">${esc(p.summary)}</p>
-<div class="mu">${names||'（此配置沒有您勾選的服務項目）'}</div><div class="price">器材預估 <b>${M(sub)}</b>／場 <span class="mu">不含運送與架設</span></div>
-<details${rec?' open':''}><summary>看詳細：器材照片與活動範例</summary><h4>主要器材</h4><div class="grid">${its.map(x=>`<div class="pi">${thumb(x.e)}<span>${esc(x.e.name)} ×${x.q}</span></div>`).join('')||'<span class="mu">（沒有符合的器材）</span>'}</div>
-<h4>活動範例</h4>${ex?`<div class="grid">${ex}</div>`:'<p class="mu">這個類型暫時沒有範例</p>'}</details>
-<button class="pr" onclick="pickPk('${p.id}')">選擇此配置</button></div>`}).join('');
-  const chips=S.tagList.length>1?`<div class="row"><span class="mu">活動範例類型</span>${S.tagList.map((t,i)=>`<button class="chip${S.exTag==t?' on':''}" onclick="S.exTag=S.tagList[${i}];render()">${esc(t)}</button>`).join('')}</div>`:'';
+    const ex=(p.examples||[]).map(x=>`<div class="ex">${okUrl(x.image_url)?`<img src="${esc(x.image_url)}" alt="" loading="lazy">`:'<span class="th">🎬</span>'}<div><b>${esc(x.title)}</b><div class="mu">${esc(x.desc)}</div></div></div>`).join('');
+    return`<div class="pc card">${hi?`<img class="hero" src="${esc(hi)}" alt="${esc(p.name)}" loading="lazy">`:`<div class="hero">${icon}</div>`}
+<h3 style="margin:8px 0 0">${esc(p.name)}</h3>${p.budget_min!=null?`<p class="mu" style="margin:4px 0">建議預算 ${bt(p)}</p>`:''}<p>${esc(p.summary)}</p>
+<h4>主要器材</h4><div class="grid">${its.map(x=>`<div class="pi">${thumb(x.e)}<span>${esc(x.e.name)} ×${x.q}</span></div>`).join('')||'<span class="mu">（此配置沒有您勾選的服務項目）</span>'}</div>
+${ex?`<h4>活動範例</h4><div class="grid">${ex}</div>`:''}
+<div class="row"><b>器材預估 ${M(sub)}／場</b><span class="mu">不含運送與架設</span><span class="sp"></span><button class="pr" onclick="pickPk('${p.id}')">選擇此配置</button></div></div>`}).join('');
   const faq=[['多早要預訂？','請於活動 7 天前預訂。七日內的「急單」另收 10% 處理費。'],['低消怎麼算？','低消可由不同租借品項加總計算，詳情請洽客服。'],['怎麼付款？','確認報價日期後 2 日內，支付總額 50% 作為作業預備金並完成簽章回傳，合約即生效；剩餘款項於架設完畢後支付。'],['可以取消嗎？','進場日前 14 日以上決議取消，退還全額作業預備金（已支出或執行項目不退）；14 日以內取消，預備金不予退還。'],['現場需要準備什麼？','場地淨空、路權申請由甲方事先協調；設備用電需求由我們評估，必要時需另租發電機。']]
    .map(([q,a])=>`<details><summary>${q}</summary><p class="mu">${a}</p></details>`).join('');
-  return`<h3>依您的需求（約 ${esc(B.people)} 人）為您建議以下配置</h3>${chips}<div class="car">${cards}</div><p class="mu" style="text-align:center">← 左右滑動看更多配置 →</p>
+  return`<h3>依您的活動類型「${esc(B.ety)}」為您建議以下配置</h3>${cards||'<div class="card"><p>目前沒有這個活動類型的建議配置，請直接進入器材細節，或洽客服規劃。</p><button class="pr" onclick="skipPk()">直接進入器材細節</button></div>'}
 <div class="card"><h3>租借須知</h3><p class="mu">先看規則，再聯絡客服為您估價。以下為摘要，以下方「條款與備註」為準。</p>${faq}</div>
 <div class="card"><h3>想要估價？直接聯絡我們</h3><p>告訴客服活動日期、地點、人數與需要的設備，就能為您估價。</p><div class="row"><a class="btn pr" href="tel:${esc(c.phone)}">☎ 電話 ${esc(c.phone)}</a><a class="btn" href="${esc(c.line)}" target="_blank" rel="noopener">LINE 諮詢</a><a class="btn" href="mailto:${esc(c.email)}">Email</a></div></div>
-<div class="row"><button onclick="step(2)">上一步</button><button onclick="skipPk()">不套用，自行選擇器材</button></div>`}
+<div class="row"><button onclick="step(2)">上一步</button></div>`}
 function pickPk(id){const B=S.B,p=S.pk.find(x=>x.id==id),cats=B.needs.map(n=>NEEDS[n]).filter(Boolean);B.it={};
   p.event_package_items.forEach(x=>{const e=S.eq.find(q=>q.id==x.equipment_id);if(e&&cats.includes(e.category?.name))B.it[e.id]=x.quantity});B.pk=id;B.step=4;refreshAvail();window.scrollTo(0,0)}
 function skipPk(){S.B.it={};S.B.pk='';S.B.step=4;refreshAvail();window.scrollTo(0,0)}
 
 // 第四步：器材細節（租賃與活動共用）
 function v4(){const B=S.B,ev=B.type=='event',ds=eqDays(),g={};
-  S.eq.forEach(e=>{const c=e.category?.name||'其他';(g[c]=g[c]||[]).push(e)});
+  S.eq.filter(e=>!ev||e.event_selectable!==false).forEach(e=>{const c=e.category?.name||'其他';(g[c]=g[c]||[]).push(e)});
   const names=CATS.filter(c=>g[c]).concat(Object.keys(g).filter(c=>!CATS.includes(c)));
   const rows=names.map(c=>`<tr><th colspan="4">${esc(c)}</th></tr>`+g[c].map(e=>{const p=price(e),a=S.av[e.id];
     return`<tr><td><div class="pi">${thumb(e)}${esc(e.name)}</div></td><td>${ev?M(p.session_price)+' ／場':M(p.weekday_price)+' 平日 · '+M(p.holiday_price)+' 假日'}</td><td>${a?`<span class="bd ${a.a<=0?'er':a.a<3?'wn':'ok'}">可用 ${a.a}</span>`+(a.t?` <span class="mu">另有 ${a.t} 件在待確認報價中</span>`:''):'—'}</td><td><input type="number" min="0" max="99" value="${B.it[e.id]||0}" onchange="S.B.it['${e.id}']=+this.value;render()"></td></tr>`}).join('')).join('');
   const fr=S.fees.map(f=>`<tr><td>${esc(f.name)}</td><td>${M(f.default_amount)}</td><td></td><td><input type="number" min="0" max="99" value="${B.fe[f.id]||0}" onchange="S.B.fe['${f.id}']=+this.value;render()"></td></tr>`).join('');
-  const top=ev?`<p class="mu">活動時間 ${esc(B.s+' '+B.st)} ~ ${esc(B.e+' '+B.et)}　地點 ${esc(B.loc)}　預估 ${esc(B.people)} 人。已依建議配置帶入器材，您可以自行增減、加選麥克風、喇叭、譜架、樂器、舞台監聽等。</p>`
+  const top=ev?`<p class="mu">活動時間 ${esc(B.s+' '+B.st)} ~ ${esc(B.e+' '+B.et)}　地點 ${esc(B.loc)}　預估 ${esc(B.people)} 人。已依建議配置帶入器材，您可以加選麥克風、譜架、樂器、耳機監聽、地板監聽等小型器材。</p>`
    :`<div class="row"><label>開始 <input type="date" value="${B.s}" onchange="S.B.s=this.value;if(!S.B.e||S.B.e<S.B.s)S.B.e=S.B.s;refreshAvail()"></label><label>結束 <input type="date" value="${B.e}" onchange="S.B.e=this.value;refreshAvail()"></label><span class="mu">${ds.length?`共 ${ds.length} 天，含假日 ${ds.filter(isH).length} 天`:'請先選擇日期，才會檢查庫存'}</span></div>`;
-  return`<div class="card"><h3>${ev?'器材細節':'選擇器材'}</h3>${top}<table><tr><th>器材</th><th>${ev?'價格（按場計費）':'價格（按日計費）'}</th><th>該期間庫存</th><th>數量</th></tr>${rows}<tr><th colspan="4">附加費用</th></tr>${fr}</table>
+  return`<div class="card"><h3>${ev?'器材細節':'選擇器材'}</h3>${top}${ev?lockedBox():''}<table><tr><th>器材</th><th>${ev?'價格（按場計費）':'價格（按日計費）'}</th><th>該期間庫存</th><th>數量</th></tr>${rows}<tr><th colspan="4">附加費用</th></tr>${fr}</table>
 <label>${ev?'說明（其他想補充的器材、現場狀況、特殊需求）':'備註'}<br><textarea rows="3" oninput="S.B.note=this.value">${esc(B.note)}</textarea></label>
 <div class="row"><span class="tot">預估 ${M(draftDoc().total)}</span><span class="sp"></span><button onclick="step(${ev?(B.needs.some(n=>NEEDS[n])?3:2):1})">上一步</button><button class="pr" onclick="makeQuote()">產生報價</button></div></div>`}
+function lockedBox(){const L=S.eq.filter(e=>e.event_selectable===false&&S.B.it[e.id]>0);
+  return`<div class="locked"><h4>配置包含的主要設備</h4><p class="mu">舞台、混音器、喇叭、燈具等大型設備依建議配置提供，無法自行選擇；如需調整請洽客服。</p>${L.length?`<div class="grid">${L.map(e=>`<div class="pi">${thumb(e)}<span>${esc(e.name)} ×${S.B.it[e.id]}</span></div>`).join('')}</div>`:'<p class="mu">（尚未套用建議配置）</p>'}<h4>可自行加選的器材</h4></div>`}
 function makeQuote(){const B=S.B;if(!eqDays().length)return toast('請填寫正確的日期區間');
   const sel=S.eq.filter(e=>B.it[e.id]>0);if(!sel.length)return toast('請至少選擇一項器材');
   const bad=sel.find(e=>S.av[e.id]&&B.it[e.id]>S.av[e.id].a);if(bad)return toast('「'+bad.name+'」在這段期間庫存不足，請調整數量或日期');step(5)}
@@ -251,15 +257,15 @@ function makeQuote(){const B=S.B;if(!eqDays().length)return toast('請填寫正�
 function draftDoc(){const B=S.B,ev=B.type=='event',p=S.p;
   const items=S.eq.filter(e=>B.it[e.id]>0).map(e=>{const q=+B.it[e.id],pr=price(e);return{name:e.name,qty:q,unit:ev?M(pr.session_price)+'／場':M(pr.weekday_price)+' 平日 · '+M(pr.holiday_price)+' 假日',line:lineOf(e,q)}});
   const fees=S.fees.filter(f=>B.fe[f.id]>0).map(f=>({name:f.name,qty:+B.fe[f.id],unit:M(f.default_amount),line:f.default_amount*B.fe[f.id]}));
-  return{no:B.savedNo||'（尚未送出）',type:B.type,s:B.s,e:B.e,st:B.st,et:B.et,sess:1,loc:B.loc,people:B.people,needs:B.needs,tier:S.pk.find(x=>x.id==B.pk)?.name||'',brief:B.brief,note:B.note,items,fees,total:items.concat(fees).reduce((a,x)=>a+x.line,0),cust:p.company_name||p.name,signed:null}}
+  return{no:B.savedNo||'（尚未送出）',type:B.type,s:B.s,e:B.e,st:B.st,et:B.et,ety:B.ety,sess:1,loc:B.loc,people:B.people,needs:B.needs,tier:S.pk.find(x=>x.id==B.pk)?.name||'',brief:B.brief,note:B.note,items,fees,total:items.concat(fees).reduce((a,x)=>a+x.line,0),cust:p.company_name||p.name,signed:null}}
 function savedDoc(q){const ev=q.type=='event',it=q.intake||{},un=i=>ev?M(i.session_price)+'／場':M(i.weekday_price)+' 平日 · '+M(i.holiday_price)+' 假日';
-  return{no:q.quote_no,type:q.type,s:q.start_date,e:q.end_date,st:it.start_time,et:it.end_time,sess:q.session_count,loc:q.event_location,people:it.people,needs:it.needs||[],tier:it.tier,brief:it.brief,note:q.requirements,
+  return{no:q.quote_no,type:q.type,s:q.start_date,e:q.end_date,st:it.start_time,et:it.end_time,ety:it.event_type,sess:q.session_count,loc:q.event_location,people:it.people,needs:it.needs||[],tier:it.tier,brief:it.brief,note:q.requirements,
    items:q.quote_items.map(i=>({name:i.name_snapshot,qty:i.quantity,unit:un(i),line:i.line_total})),fees:q.quote_fees.map(f=>({name:f.name_snapshot,qty:f.quantity,unit:M(f.unit_amount),line:f.line_total})),
    total:q.total,cust:q.customer?.company_name||q.customer?.name||'',signed:q.signed_name?{n:q.signed_name,t:q.signed_at,img:q.signature_data}:null}}
 function docHtml(d){const ev=d.type=='event',rows=d.items.concat(d.fees).map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.unit)}</td><td class="r">×${i.qty}</td><td class="r">${M(i.line)}</td></tr>`).join('');
   const kv=(k,v)=>v?`<tr><td class="mu" style="width:110px">${k}</td><td>${v}</td></tr>`:'';
   const png=d.signed&&/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(d.signed.img||'');
-  return`<div class="card"><h3>報價單　${esc(d.no)}</h3><table style="min-width:0">${kv('客戶（甲方）',esc(d.cust))}${kv('服務類型',ev?'活動演出（按場計費）':'器材租賃（按日計費）')}${kv(ev?'活動時間':'日期',ev?esc(d.s+' '+(d.st||''))+' ~ '+esc(d.e+' '+(d.et||'')):esc(d.s)+(d.e!=d.s?' ~ '+esc(d.e):''))}${ev?kv('活動地點',esc(d.loc))+kv('預估人數',esc(d.people))+kv('服務需求',esc((d.needs||[]).join('、')))+kv('建議配置',esc(d.tier))+kv('活動簡介',nl(d.brief)):''}${kv(ev?'說明':'備註',nl(d.note))}</table>
+  return`<div class="card"><div class="doc-head"><h3>報價單　${esc(d.no)}</h3>${logoHtml()}</div><table style="min-width:0">${kv('客戶（甲方）',esc(d.cust))}${kv('服務類型',ev?'活動演出（按場計費）':'器材租賃（按日計費）')}${kv(ev?'活動時間':'日期',ev?esc(d.s+' '+(d.st||''))+' ~ '+esc(d.e+' '+(d.et||'')):esc(d.s)+(d.e!=d.s?' ~ '+esc(d.e):''))}${ev?kv('活動類型',esc(d.ety))+kv('活動地點',esc(d.loc))+kv('預估人數',esc(d.people))+kv('服務需求',esc((d.needs||[]).join('、')))+kv('建議配置',esc(d.tier))+kv('活動簡介',nl(d.brief)):''}${kv(ev?'說明':'備註',nl(d.note))}</table>
 <table style="margin-top:10px"><tr><th>項目</th><th>單價</th><th class="r">數量</th><th class="r">小計</th></tr>${rows}<tr><td colspan="3" class="r"><b>預估總額</b></td><td class="r tot">${M(d.total)}</td></tr></table>
 <p class="er"><b>網站提供之金額僅提供預估參考，最終價格以專人洽詢為主。</b></p>
 ${ev&&isRush(d.s)?'<p class="wn">此活動日期在七日內，屬「急單」，另收 10% 處理費（最終金額以專人報價為準）。</p>':''}
@@ -272,7 +278,7 @@ function v5(){const B=S.B,me=S.p.role=='member';
 <div class="row noprint">${me?`<button class="pr" onclick="openSign()">同意並簽名</button><button onclick="chat()">與銷售員對話</button>`:`<button class="pr" onclick="sendSales()">建立報價</button>`}<button onclick="dlDoc()">下載</button><button onclick="window.print()">列印</button><button onclick="editQ()">重新修改訂單</button><button onclick="cancelDraft()">取消</button></div>${S.signing?signPanel():''}${S.contact?contactPanel():''}`}
 
 // ---------- 送出、簽名、聯絡 ----------
-const intakeObj=()=>S.B.type=='event'?{people:+S.B.people||null,needs:S.B.needs,brief:S.B.brief,start_time:S.B.st,end_time:S.B.et,tier:S.pk.find(x=>x.id==S.B.pk)?.name||null}:null;
+const intakeObj=()=>S.B.type=='event'?{people:+S.B.people||null,needs:S.B.needs,brief:S.B.brief,start_time:S.B.st,end_time:S.B.et,event_type:S.B.ety,tier:S.pk.find(x=>x.id==S.B.pk)?.name||null}:null;
 async function saveDraft(){const B=S.B,ev=B.type=='event';if(B.saved)return B.saved;
   const items=S.eq.filter(e=>B.it[e.id]>0).map(e=>({equipment_id:e.id,quantity:+B.it[e.id]})),fees=S.fees.filter(f=>B.fe[f.id]>0).map(f=>({fee_type_id:f.id,quantity:+B.fe[f.id]}));
   const id=await run(sb.rpc('rpc_create_quote',{p_type:B.type,p_start:B.s,p_end:B.e,p_session_count:1,p_location:ev?B.loc:null,p_requirements:B.note||null,p_items:items,p_fees:fees,p_customer_id:B.cust||null,p_source:B.from||null}));
@@ -302,7 +308,7 @@ function dlDoc(){const no=S.view=='detail'?S.D.quote_no:(S.B.savedNo||'draft');
 // ---------- 檢視已送出的表單、複製 ----------
 function vDetail(){return`<h2>報價單內容</h2><div id="qdoc">${docHtml(savedDoc(S.D))}</div><div class="row noprint"><button onclick="go(S.prev)">返回</button><button onclick="dlDoc()">下載</button><button onclick="window.print()">列印</button></div>${termsHtml()}`}
 function viewQ(id){S.D=S.Q.find(x=>x.id==id);S.prev=S.view;S.view='detail';render();window.scrollTo(0,0)}
-function copyQ(id){const q=S.Q.find(x=>x.id==id),it=q.intake||{},b=newB();b.type=q.type;b.from=id;b.cust=q.customer_id;b.sess=q.session_count;b.loc=q.event_location||'';b.people=it.people||'';b.brief=it.brief||'';b.needs=it.needs||['音響'];b.st=it.start_time||'';b.et=it.end_time||'';b.note=q.requirements||'';
+function copyQ(id){const q=S.Q.find(x=>x.id==id),it=q.intake||{},b=newB();b.type=q.type;b.from=id;b.cust=q.customer_id;b.sess=q.session_count;b.loc=q.event_location||'';b.people=it.people||'';b.brief=it.brief||'';b.needs=it.needs||['音響'];b.st=it.start_time||'';b.ety=it.event_type||'';b.et=it.end_time||'';b.note=q.requirements||'';
   q.quote_items.forEach(i=>b.it[i.equipment_id]=i.quantity);q.quote_fees.forEach(f=>{if(f.fee_type_id)b.fe[f.fee_type_id]=f.quantity});b.skipPk=true;b.step=q.type=='event'?2:4;
   S.B=b;S.av={};S.signing=false;S.contact=false;toast('已複製器材與數量，請重新填寫日期');go('new')}
 
