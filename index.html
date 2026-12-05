@@ -4,8 +4,8 @@
 <title>音響器材租賃暨報價管理平台</title>
 <style>
 :root{--bg:#eef2f1;--cd:#fff;--tx:#18262b;--mu:#62757b;--bd:#d6dfdd;--ac:#0f766e;--ax:#fff;--ok:#15803d;--wn:#b45309;--er:#b91c1c;--hd:#18262b;--hx:#e8f1ef}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1719;--cd:#172226;--tx:#e6eeee;--mu:#8da1a6;--bd:#2a3a3f;--ac:#2dd4bf;--ax:#06201d;--ok:#4ade80;--wn:#fbbf24;--er:#f87171;--hd:#0a1113;--hx:#dbe9e6}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1719;--cd:#172226;--tx:#e6eeee;--mu:#8da1a6;--bd:#2a3a3f;--ac:#2dd4bf;--ax:#06201d;--ok:#4ade80;--wn:#fbbf24;--er:#f87171;--hd:#0a1113;--hx:#dbe9e6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1719;--cd:#b4b5b5;--tx:#e6eeee;--mu:#8da1a6;--bd:#2a3a3f;--ac:#2dd4bf;--ax:#06201d;--ok:#4ade80;--wn:#fbbf24;--er:#f87171;--hd:#0a1113;--hx:#dbe9e6}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1719;--cd:#b4b5b5;--tx:#e6eeee;--mu:#8da1a6;--bd:#2a3a3f;--ac:#2dd4bf;--ax:#06201d;--ok:#4ade80;--wn:#fbbf24;--er:#f87171;--hd:#0a1113;--hx:#dbe9e6}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.55 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 header{background:var(--hd);color:var(--hx);display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 20px}
@@ -55,6 +55,7 @@ a.btn{display:inline-block;text-decoration:none;font:inherit;border:1px solid va
 .bad{outline:2px solid var(--er);outline-offset:1px;border-color:var(--er)}.row.bad,.svc-grid.bad{border:2px solid var(--er);border-radius:8px;padding:6px;outline:none}
 .er{color:var(--er)}
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--cd);color:var(--tx);max-width:min(460px,92vw);padding:22px}dialog::backdrop{background:rgba(0,0,0,.55)}dialog h3{margin-top:0}
+.ql{color:var(--ac);text-decoration:underline;cursor:pointer}
 </style></head><body>
 <header class="noprint"><b>音響器材租賃暨報價管理平台</b><span class="sp"></span><span id="who" class="mu"></span><button id="out" style="display:none" onclick="logout()">登出</button></header>
 <nav id="nav" class="noprint"></nav><main id="app"><noscript><div class="card">請開啟瀏覽器的 JavaScript 才能使用本網站。</div></noscript></main><div id="toast" role="status"></div><dialog id="dlg"></dialog>
@@ -86,7 +87,7 @@ const errMsg=m=>{const k=Object.keys(ERR).find(k=>String(m).includes(k));return 
 async function run(p){const r=await p;if(r.error){toast(errMsg(r.error.message));throw r.error}return r.data}
 async function act(fn){try{await fn()}catch(e){console.error(e)}}
 
-let sb,S={user:null,p:null,view:'',eq:[],fees:[],pk:[],hol:{},av:{},Q:[],B:newB(),SE:null,members:[],isc:{},exTag:'全部',tagList:['全部'],drafts:[],signing:false,contact:false,D:null,prev:'mine'};
+let sb,S={user:null,p:null,view:'',eq:[],fees:[],pk:[],hol:{},av:{},Q:[],B:newB(),SE:null,members:[],isc:{},exTag:'全部',tagList:['全部'],drafts:[],sel:{},signing:false,contact:false,D:null,prev:'mine'};
 function newB(){return{type:'',step:1,s:'',e:'',st:'',et:'',etys:[],sess:1,loc:'',brief:'',people:'',needs:['音響'],pks:[],it:{},fe:{},note:'',from:'',cust:'',saved:'',savedNo:'',skipPk:false,draftId:''}}
 const price=e=>Array.isArray(e.equipment_prices)?e.equipment_prices[0]:e.equipment_prices;
 
@@ -124,8 +125,8 @@ const isBoss=()=>['owner','super_admin'].includes(S.p?.role),canSell=()=>['sales
 function tabs(){const r=S.p?.role;
   if(r=='member')return[['mine','我的報價'],['new','新增報價'],['profile','我的資料']];
   if(r=='sales')return[['cases','案件'],['prices','價格與成本'],['new','替客戶報價'],['profile','我的資料']];
-  const t=[['profit','營運與利潤'],['cases','全部案件'],['prices','價格與成本'],['audit','稽核紀錄']];
-  if(r=='super_admin')t.push(['users','帳號與角色']);return t.concat([['profile','我的資料']])}
+  const t=[['profit','營運與利潤'],['cases','全部案件'],['prices','價格與成本']];
+  if(r=='super_admin')t.push(['audit','稽核紀錄'],['users','帳號與角色']);return t.concat([['profile','我的資料']])}
 async function go(v){S.view=v;$('nav').innerHTML=tabs().map(([k,l])=>`<button class="${k==v?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   await act(async()=>{
     if(v=='mine'||v=='cases'){await loadQuotes();await loadDrafts()}
@@ -364,8 +365,14 @@ const cancelQ=id=>confirm('確定取消這張報價？')&&act(async()=>{await ru
 
 function vCases(){const me=S.p.id,cs=canSell();
   const defCard=isBoss()?`<div class="card"><h3>預設銷售窗口</h3><p class="mu">會員簽名送出報價後，如果該會員沒有被指派負責銷售，案件會自動交給這位窗口，並顯示在報價單上。</p><select onchange="setDefSales(this.value)"><option value="">（未設定）</option>${(S.salesList||[]).map(x=>`<option value="${x.id}"${S.defSales==x.id?' selected':''}>${esc(x.name)}（${RL[x.role]}）</option>`).join('')}</select></div>`:'';
-  const rows=S.Q.map(q=>`<tr><td>${q.quote_no}</td><td>${esc(q.customer?.company_name||q.customer?.name)}</td><td>${typ(q)}</td><td>${q.start_date} ~ ${q.end_date}</td><td>${badge(q.status)}</td><td>${esc(q.sales_name||q.sales?.name||'')||'<span class="mu">未指派</span>'}</td><td class="r">${M(q.total)}</td><td class="r"><button onclick="viewQ('${q.id}')">檢視</button> ${cs&&q.status=='submitted'?`<button class="pr" onclick="takeQ('${q.id}')">承接</button>`:cs&&q.status=='processing'&&q.assigned_sales_id==me?`<button class="pr" onclick="S.SE='${q.id}';go('prices')">設定價格與費用</button>`:''} ${S.p.role=='sales'?`<button onclick="copyQ('${q.id}')">複製</button>`:''}</td></tr>`).join('');
+  const sorted=[...S.Q].sort((a,b)=>(a.status=='processing'?0:1)-(b.status=='processing'?0:1)||String(b.start_date).localeCompare(String(a.start_date))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
+  const rows=sorted.map(q=>`<tr><td>${q.quote_no}</td><td>${esc(q.customer?.company_name||q.customer?.name)}</td><td>${typ(q)}</td><td>${q.start_date} ~ ${q.end_date}</td><td>${badge(q.status)}</td><td>${salesCell(q)}</td><td class="r">${M(q.total)}</td><td class="r"><button onclick="viewQ('${q.id}')">檢視</button> ${cs&&q.status=='submitted'?`<button class="pr" onclick="takeQ('${q.id}')">承接</button>`:cs&&q.status=='processing'&&q.assigned_sales_id==me?`<button class="pr" onclick="S.SE='${q.id}';go('prices')">設定價格與費用</button>`:''} ${S.p.role=='sales'?`<button onclick="copyQ('${q.id}')">複製</button>`:''}</td></tr>`).join('');
   return`<h2>${S.p.role=='sales'?'案件':'全部案件'}</h2>${defCard}${draftsHtml()}<div class="card"><table><tr><th>單號</th><th>客戶</th><th>類型</th><th>日期</th><th>狀態</th><th>銷售窗口</th><th class="r">金額</th><th></th></tr>${rows||'<tr><td colspan="8" class="mu">目前沒有案件。</td></tr>'}</table></div>`}
+function salesCell(q){const plain=esc(q.sales_name||q.sales?.name||'')||'<span class="mu">未指派</span>';
+  if(!isBoss()||['cancelled','expired'].includes(q.status))return plain;
+  const cur=q.assigned_sales_id,list=S.salesList||[];
+  return`<select onchange="reassign('${q.id}',this.value)">${cur?'':'<option value="">（未指派）</option>'}${list.map(x=>`<option value="${x.id}"${cur==x.id?' selected':''}>${esc(x.name)}</option>`).join('')}${cur&&!list.some(x=>x.id==cur)?`<option value="${cur}" selected>${esc(q.sales_name||'—')}</option>`:''}</select>`}
+const reassign=(id,v)=>act(async()=>{if(!v)return render();await run(sb.rpc('rpc_reassign_sales',{p_quote:id,p_sales:v}));toast('已更改銷售窗口');await loadQuotes();render()});
 const setDefSales=v=>act(async()=>{await run(sb.rpc('set_default_sales',{p_sales:v||null}));S.defSales=v||null;toast('已更新預設銷售窗口')});
 const takeQ=id=>act(async()=>{await run(sb.rpc('rpc_take_quote',{p_quote:id}));S.SE=id;toast('已承接。請在這裡設定價格與附加費用');await go('prices')});
 
@@ -396,10 +403,18 @@ const issueQ=id=>act(async()=>{await savePrices(id,true);await run(sb.rpc('rpc_i
   S.SE=null;await loadQuotes();render()});
 
 // ---------- 老闆／最高管理者 ----------
-function vProfit(){const P=S.profit,rev=P.reduce((a,x)=>a+(+x.items_total||0),0),rc=P.reduce((a,x)=>a+(+x.real_cost_total||0),0);
-  const rows=P.map(x=>`<tr><td>${x.quote_no}</td><td>${badge(x.status)}</td><td class="r">${M(x.total)}</td><td class="r">${M(x.sales_cost_total)}</td><td class="r">${M(x.real_cost_total)}</td><td class="r">${M(x.items_total-x.real_cost_total)}</td></tr>`).join('');
-  return`<h2>營運與利潤</h2><div class="row"><div class="kpi"><span class="mu">器材報價總額</span><b>${M(rev)}</b></div><div class="kpi"><span class="mu">實際成本</span><b>${M(rc)}</b></div><div class="kpi"><span class="mu">器材毛利</span><b>${M(rev-rc)}</b></div></div>
-<div class="card"><table><tr><th>單號</th><th>狀態</th><th class="r">報價總額</th><th class="r">業務成本</th><th class="r">實際成本</th><th class="r">器材毛利</th></tr>${rows}</table></div><p class="mu">包含已取消與已過期的報價；附加費用的成本未計入。</p>`}
+function vProfit(){const cm=Object.fromEntries(S.Q.map(q=>[q.id,q]));
+  const P=[...S.profit].sort((a,b)=>String(cm[b.id]?.start_date||'').localeCompare(String(cm[a.id]?.start_date||'')));
+  const sel=P.filter(x=>S.sel[x.id]),sum=f=>sel.reduce((a,x)=>a+(+f(x)||0),0),all=P.length>0&&sel.length==P.length;
+  const total=sum(x=>x.total),rc=sum(x=>x.real_cost_total),gp=sum(x=>x.items_total-x.real_cost_total);
+  const rows=P.map(x=>{const q=cm[x.id];return`<tr><td><input type="checkbox" style="width:auto" ${S.sel[x.id]?'checked':''} onchange="selQ('${x.id}',this.checked)" aria-label="勾選 ${esc(x.quote_no)}"></td><td><a href="#" class="ql" onclick="viewQ('${x.id}');return false">${esc(x.quote_no)}</a></td><td>${esc(q?.customer?.company_name||q?.customer?.name||'')}</td><td>${badge(x.status)}</td><td class="r">${M(x.total)}</td><td class="r">${M(x.sales_cost_total)}</td><td class="r">${M(x.real_cost_total)}</td><td class="r">${M(x.items_total-x.real_cost_total)}</td></tr>`}).join('');
+  return`<h2>營運與利潤</h2><p class="mu" style="margin:0 0 6px">勾選下方案件，才會計入這裡的總額、成本與毛利。</p>
+<div class="row"><div class="kpi"><span class="mu">已勾選</span><b>${sel.length} 筆</b></div><div class="kpi"><span class="mu">總額（含附加費用）</span><b>${M(total)}</b></div><div class="kpi"><span class="mu">實際成本</span><b>${M(rc)}</b></div><div class="kpi"><span class="mu">器材毛利（不含附加費用）</span><b>${M(gp)}</b></div></div>
+<div class="row"><button onclick="selAll(${!all})">${all?'取消全選':'全選'}</button></div>
+<div class="card"><table><tr><th style="width:36px"></th><th>單號</th><th>客戶</th><th>狀態</th><th class="r">報價總額</th><th class="r">業務成本</th><th class="r">實際成本</th><th class="r">器材毛利</th></tr>${rows||'<tr><td colspan="8" class="mu">目前沒有案件。</td></tr>'}</table></div><p class="mu">包含已取消與已過期的報價，請自行決定要勾選哪些。毛利為器材報價扣除器材實際成本，附加費用的成本未計入。</p>`}
+const selQ=(id,on)=>{S.sel[id]=on;render()};
+const selAll=on=>{S.sel={};if(on)S.profit.forEach(x=>S.sel[x.id]=true);render()};
+
 function vEqTable(){const rows=S.eq.map(e=>{const p=price(e),i=(k,v)=>`<input id="${k}_${e.id}" type="number" min="0" value="${v??''}">`;
   return`<tr><td>${esc(e.name)}</td><td>${i('wd',p.weekday_price)} ${i('hd',p.holiday_price)} ${i('ss',p.session_price)}</td><td>${i('sc',S.sc[e.id])}</td><td>${i('rc',S.rc[e.id])}</td><td class="r"><button class="pr" onclick="saveRow('${e.id}')">儲存</button></td></tr>`}).join('');
   return`<h3 style="margin-top:22px">器材價格與成本</h3><div class="card"><table><tr><th>器材</th><th>標準售價（平日／假日／場次）</th><th>業務成本（銷售可見）</th><th>實際成本（僅老闆與最高管理者）</th><th></th></tr>${rows}</table></div><p class="mu">每次修改都會寫入稽核紀錄。</p>`}
