@@ -432,9 +432,16 @@ const assign=(u,s)=>act(async()=>{await run(sb.rpc('assign_sales',{p_member:u,p_
 
 // ---------- 我的資料 ----------
 function vProfile(){const p=S.p,f=(k,l)=>`<label>${l}<br><input id="pf_${k}" value="${esc(p[k])}" style="width:100%;max-width:360px"></label>`;
-  return`<h2>我的資料</h2><div class="card"><div class="row" style="flex-direction:column;align-items:flex-start">${f('name','姓名')}${f('phone','電話')}${f('company_name','公司名稱')}${f('tax_id','統一編號')}<span class="mu">Email：${esc(S.user.email)}</span><button class="pr" onclick="saveProfile()">儲存</button></div></div>`}
+  return`<h2>我的資料</h2><div class="card"><div class="row" style="flex-direction:column;align-items:flex-start">${f('name','姓名')}${f('phone','電話')}${f('company_name','公司名稱')}${f('tax_id','統一編號')}<label>Email（登入帳號）<br><input id="pf_email" type="email" value="${esc(S.user.email)}" style="width:100%;max-width:360px"></label>${S.user.new_email?`<p class="wn" style="margin:0">Email 變更尚未完成：已寄出確認信，請到新信箱 <b>${esc(S.user.new_email)}</b>（以及舊信箱）點擊確認連結。確認前，請繼續使用舊信箱登入。</p>`:'<span class="mu">修改 Email 後，需要到信箱點擊確認連結才會生效，之後請用新的 Email 登入。</span>'}<button class="pr" onclick="saveProfile()">儲存</button></div></div>`}
 const saveProfile=()=>act(async()=>{const u={};['name','phone','company_name','tax_id'].forEach(k=>u[k]=$('pf_'+k).value||null);u.name=u.name||'';
-  S.p=await run(sb.from('profiles').update(u).eq('id',S.user.id).select().single());$('who').textContent=S.p.name+'（'+RL[S.p.role]+'）';toast('已儲存')});
+  S.p=await run(sb.from('profiles').update(u).eq('id',S.user.id).select().single());$('who').textContent=S.p.name+'（'+RL[S.p.role]+'）';
+  const em=($('pf_email').value||'').trim();
+  if(em&&em.toLowerCase()!==String(S.user.email).toLowerCase()){
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))return toast('Email 格式不正確');
+    const r=await sb.auth.updateUser({email:em},{emailRedirectTo:location.origin+location.pathname});
+    if(r.error)return toast(/rate limit/i.test(r.error.message)?'寄信次數已達上限，請稍後再試':'Email 變更失敗：'+r.error.message);
+    S.user=r.data.user;render();return toast('已寄出確認信到新信箱與舊信箱，點擊連結後才會生效。其他資料已儲存。')}
+  toast('已儲存')});
 
 boot();
 </script></body></html>
