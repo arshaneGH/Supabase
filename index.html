@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>音響器材租賃暨報價管理平台</title>
+<title>獨奏專業音響-租賃報價系統</title>
 <style>
 :root{--bg:#eaf5fc;--cd:#ffffff;--tx:#12324a;--mu:#4a6780;--bd:#c5dff0;--ac:#1b6fae;--ax:#ffffff;--hl:#f4d836;--hlx:#12324a;--ok:#15803d;--wn:#9a5b00;--er:#b91c1c;--hd:#0d3b5e;--hx:#e8f4fc}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0b1d2c;--cd:#12293c;--tx:#e8f3fb;--mu:#93b0c4;--bd:#234158;--ac:#47aae1;--ax:#06202f;--hl:#f4d836;--hlx:#12324a;--ok:#4ade80;--wn:#f4d836;--er:#f87171;--hd:#08141f;--hx:#e8f4fc}}
@@ -57,7 +57,7 @@ a.btn{display:inline-block;text-decoration:none;font:inherit;border:1px solid va
 dialog{border:1px solid var(--bd);border-radius:12px;background:var(--cd);color:var(--tx);max-width:min(460px,92vw);padding:22px}dialog::backdrop{background:rgba(0,0,0,.55)}dialog h3{margin-top:0}
 .ql{color:var(--ac);text-decoration:underline;cursor:pointer}
 </style></head><body>
-<header class="noprint"><img id="hlogo" class="hlogo" alt="SOLO LAB" style="display:none"><b>音響器材租賃暨報價管理平台</b><span class="sp"></span><span id="who" class="mu"></span><button id="out" style="display:none" onclick="logout()">登出</button></header>
+<header class="noprint"><img id="hlogo" class="hlogo" alt="SOLO LAB" style="display:none"><b>獨奏專業音響-租賃報價系統</b><span class="sp"></span><span id="who" class="mu"></span><button id="out" style="display:none" onclick="logout()">登出</button></header>
 <nav id="nav" class="noprint"></nav><main id="app"><noscript><div class="card">請開啟瀏覽器的 JavaScript 才能使用本網站。</div></noscript></main><div id="toast" role="status"></div><dialog id="dlg"></dialog>
 <script>
 (function(){function show(m){var a=document.getElementById('app');if(a&&!a.innerHTML.trim()){var d=document.createElement('div');d.className='card er';d.textContent='頁面載入失敗：'+m+'（請按 F12 開啟主控台查看詳細訊息）';a.appendChild(d)}}
