@@ -146,7 +146,7 @@ async function go(v){S.view=v;$('nav').innerHTML=tabs().map(([k,l])=>`<button cl
     if(v=='cases'&&isBoss()){S.salesList=await run(sb.from('profiles').select('id,name,role').in('role',['sales','owner']).eq('is_active',true).order('name'));S.defSales=await run(sb.rpc('get_default_sales'))}
     if(v=='new'&&S.p.role=='sales')S.members=await run(sb.from('profiles').select('id,name,company_name').eq('role','member').order('name'));
     if(v=='profit'){S.profit=await run(sb.from('v_quote_profit').select('*'));await loadQuotes()}
-    if(v=='prices'){if(canSell())await loadQuotes();if(isBoss()){S.sc=Object.fromEntries((await run(sb.from('equipment_sales_cost').select('*'))).map(x=>[x.equipment_id,x.sales_cost]));S.rc=Object.fromEntries((await run(sb.from('equipment_real_cost').select('*'))).map(x=>[x.equipment_id,x.real_cost]))}}
+    if(v=='prices'){if(canSell())await loadQuotes();if(isBoss()){S.cats=await run(sb.from('equipment_categories').select('id,name').order('name'));S.sc=Object.fromEntries((await run(sb.from('equipment_sales_cost').select('*'))).map(x=>[x.equipment_id,x.sales_cost]));S.rc=Object.fromEntries((await run(sb.from('equipment_real_cost').select('*'))).map(x=>[x.equipment_id,x.real_cost]))}}
     if(v=='audit')S.audit=await run(sb.from('audit_logs').select('*').order('id',{ascending:false}).limit(100));
     if(v=='users')S.users=await run(sb.rpc('admin_list_users'));
     render()});}
@@ -425,14 +425,66 @@ function vProfit(){const cm=Object.fromEntries(S.Q.map(q=>[q.id,q]));
   const rows=P.map(x=>{const q=cm[x.id];return`<tr><td><input type="checkbox" style="width:auto" ${S.sel[x.id]?'checked':''} onchange="selQ('${x.id}',this.checked)" aria-label="勾選 ${esc(x.quote_no)}"></td><td><a href="#" class="ql" onclick="viewQ('${x.id}');return false">${esc(x.quote_no)}</a></td><td>${esc(q?.customer?.company_name||q?.customer?.name||'')}</td><td>${badge(x.status)}</td><td class="r">${M(x.total)}</td><td class="r">${M(x.sales_cost_total)}</td><td class="r">${M(x.real_cost_total)}</td><td class="r">${M(x.items_total-x.real_cost_total)}</td></tr>`}).join('');
   return`<h2>營運與利潤</h2><p class="mu" style="margin:0 0 6px">勾選下方案件，才會計入這裡的總額、成本與毛利。</p>
 <div class="row"><div class="kpi"><span class="mu">已勾選</span><b>${sel.length} 筆</b></div><div class="kpi"><span class="mu">總額（含附加費用）</span><b>${M(total)}</b></div><div class="kpi"><span class="mu">實際成本</span><b>${M(rc)}</b></div><div class="kpi"><span class="mu">器材毛利（不含附加費用）</span><b>${M(gp)}</b></div></div>
-<div class="row"><button onclick="selAll(${!all})">${all?'取消全選':'全選'}</button></div>
+<div class="row"><button onclick="selAll(${!all})">${all?'取消全選':'全選'}</button><button onclick="exportProfit()">匯出 Excel（${sel.length?'已勾選':'全部'}）</button></div>
 <div class="card"><table><tr><th style="width:36px"></th><th>單號</th><th>客戶</th><th>狀態</th><th class="r">報價總額</th><th class="r">業務成本</th><th class="r">實際成本</th><th class="r">器材毛利</th></tr>${rows||'<tr><td colspan="8" class="mu">目前沒有案件。</td></tr>'}</table></div><p class="mu">包含已取消與已過期的報價，請自行決定要勾選哪些。毛利為器材報價扣除器材實際成本，附加費用的成本未計入。</p>`}
 const selQ=(id,on)=>{S.sel[id]=on;render()};
 const selAll=on=>{S.sel={};if(on)S.profit.forEach(x=>S.sel[x.id]=true);render()};
 
 function vEqTable(){const rows=S.eq.map(e=>{const p=price(e),i=(k,v)=>`<input id="${k}_${e.id}" type="number" min="0" value="${v??''}">`;
-  return`<tr><td>${esc(e.name)}</td><td>${i('wd',p.weekday_price)} ${i('hd',p.holiday_price)} ${i('ss',p.session_price)}</td><td>${i('sc',S.sc[e.id])}</td><td>${i('rc',S.rc[e.id])}</td><td class="r"><button class="pr" onclick="saveRow('${e.id}')">儲存</button></td></tr>`}).join('');
-  return`<h3 style="margin-top:22px">器材價格與成本</h3><div class="card"><table><tr><th>器材</th><th>標準售價（平日／假日／場次）</th><th>業務成本（銷售可見）</th><th>實際成本（僅老闆與最高管理者）</th><th></th></tr>${rows}</table></div><p class="mu">每次修改都會寫入稽核紀錄。</p>`}
+  return`<tr><td>${esc(e.name)}</td><td>${i('wd',p.weekday_price)} ${i('hd',p.holiday_price)} ${i('ss',p.session_price)}</td><td>${i('sc',S.sc[e.id])}</td><td>${i('rc',S.rc[e.id])}</td><td class="r"><button class="pr" onclick="saveRow('${e.id}')">儲存</button> <button onclick="delEq('${e.id}')" style="color:#b91c1c">刪除</button></td></tr>`}).join('');
+  return`<h3 style="margin-top:22px">器材價格與成本</h3><div class="row"><button onclick="exportEq()">匯出 Excel</button></div>${vAddEq()}<div class="card"><table><tr><th>器材</th><th>標準售價（平日／假日／場次）</th><th>業務成本（銷售可見）</th><th>實際成本（僅老闆與最高管理者）</th><th></th></tr>${rows}</table></div><p class="mu">每次修改都會寫入稽核紀錄。</p>`}
+
+function vAddEq(){const c=(S.cats||[]).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+  return`<details class="card" style="margin-bottom:10px"><summary><b>＋ 新增器材</b></summary><div class="row" style="margin-top:8px">
+<input id="ne_n" placeholder="器材名稱（必填）"><select id="ne_c">${c}</select><input id="ne_q" type="number" min="0" placeholder="庫存數量">
+<input id="ne_wd" type="number" min="0" placeholder="平日售價"><input id="ne_hd" type="number" min="0" placeholder="假日售價"><input id="ne_ss" type="number" min="0" placeholder="場次售價">
+<input id="ne_sc" type="number" min="0" placeholder="業務成本"><input id="ne_rc" type="number" min="0" placeholder="實際成本"><input id="ne_im" placeholder="圖片網址（選填）">
+<label style="display:flex;gap:4px;align-items:center"><input id="ne_ev" type="checkbox" style="width:auto" checked>活動可選</label>
+<button class="pr" onclick="addEq()">新增</button></div></details>`}
+const addEq=()=>act(async()=>{const g=k=>$(k).value,n=g('ne_n').trim(),v=k=>+g(k)||0;
+  if(!n){toast('請填寫器材名稱');return}
+  if(!g('ne_c')){toast('請先選擇分類');return}
+  let im=g('ne_im').trim();if(im&&!okUrl(im)){toast('圖片網址格式不正確');return}
+  const e=await run(sb.from('equipment').insert({name:n,category_id:g('ne_c'),total_quantity:v('ne_q'),image_url:im||null,event_selectable:$('ne_ev').checked,is_active:true}).select('id').single());
+  await run(sb.from('equipment_prices').insert({equipment_id:e.id,weekday_price:v('ne_wd'),holiday_price:v('ne_hd'),session_price:v('ne_ss')}));
+  await run(sb.from('equipment_sales_cost').insert({equipment_id:e.id,sales_cost:v('ne_sc')}));
+  await run(sb.from('equipment_real_cost').insert({equipment_id:e.id,real_cost:v('ne_rc')}));
+  toast('已新增器材');await loadCatalog();await go('prices')});
+const delEq=id=>{const e=S.eq.find(x=>x.id==id);if(!e||!confirm('確定刪除「'+e.name+'」？\n刪除後不會再出現在清單與新報價中；已建立的報價不受影響。'))return;
+  return act(async()=>{await run(sb.from('equipment').update({is_active:false}).eq('id',id));toast('已刪除');await loadCatalog();await go('prices')})};
+
+/* ---- 匯出 Excel（.xlsx，不需外部套件）---- */
+const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=~0;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return~c>>>0};
+function zipStore(files){const te=new TextEncoder(),parts=[],cd=[];let off=0;
+  const u16=n=>[n&255,n>>8&255],u32=n=>[n&255,n>>8&255,n>>16&255,n>>>24&255];
+  for(const[f,txt]of files){const nm=te.encode(f),d=te.encode(txt),c=crc32(d);
+    const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0)]);
+    parts.push(lh,nm,d);
+    cd.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x800),...u16(0),...u16(0),...u16(0x21),...u32(c),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=lh.length+nm.length+d.length}
+  const cdLen=cd.reduce((a,x)=>a+x.length,0);
+  return new Blob([...parts,...cd,new Uint8Array([0x50,0x4b,5,6,0,0,0,0,...u16(files.length),...u16(files.length),...u32(cdLen),...u32(off),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+function xlsx(name,rows){const X=t=>String(t).replace(/[&<>"\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]||''));
+  const col=i=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s};
+  const sd=rows.map((r,y)=>`<row r="${y+1}">`+r.map((v,x)=>{const a=col(x)+(y+1);if(v===null||v===undefined||v==='')return'';
+    return typeof v=='number'&&isFinite(v)?`<c r="${a}"><v>${v}</v></c>`:`<c r="${a}" t="inlineStr"${y==0?' s="0"':''}><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')+'</row>').join('');
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const sheet=name.replace(/[\\\/?*\[\]:]/g,'').slice(0,31)||'Sheet1';
+  const blob=zipStore([['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+    ['_rels/.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',H+`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${X(sheet)}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
+    ['xl/worksheets/sheet1.xml',H+`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="12" width="18" customWidth="1"/></cols><sheetData>${sd}</sheetData></worksheet>`]]);
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'.xlsx';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const today=()=>new Date().toISOString().slice(0,10);
+const exportEq=()=>{if(!isBoss())return;
+  xlsx('價格與成本_'+today(),[['器材','分類','庫存','平日售價','假日售價','場次售價','業務成本','實際成本'],...S.eq.map(e=>{const p=price(e);return[e.name,e.category?.name||'',e.total_quantity,p.weekday_price,p.holiday_price,p.session_price,S.sc[e.id],S.rc[e.id]]})]);toast('已匯出')};
+const exportProfit=()=>{if(!isBoss())return;
+  const cm=Object.fromEntries(S.Q.map(q=>[q.id,q])),P=S.profit.filter(x=>S.sel[x.id]),L=P.length?P:S.profit;
+  const rows=L.map(x=>{const q=cm[x.id];return[x.quote_no,q?.customer?.company_name||q?.customer?.name||'',ST[x.status]?.[0]||x.status,x.total,x.sales_cost_total,x.real_cost_total,x.items_total-x.real_cost_total]});
+  const sum=i=>rows.reduce((a,r)=>a+(+r[i]||0),0);
+  xlsx('營運與利潤_'+today(),[['單號','客戶','狀態','報價總額','業務成本','實際成本','器材毛利'],...rows,['合計','','',sum(3),sum(4),sum(5),sum(6)]]);toast('已匯出'+(P.length?'已勾選的 ':'全部 ')+rows.length+' 筆')};
 function vPrices(){return`<h2>價格與成本</h2>${canSell()?'<h3>我承接的案件</h3>'+vMyCases():''}${isBoss()?vEqTable():''}`}
 const saveRow=id=>act(async()=>{const v=k=>+$(k+'_'+id).value;
   await run(sb.from('equipment_prices').upsert({equipment_id:id,weekday_price:v('wd'),holiday_price:v('hd'),session_price:v('ss')}));
