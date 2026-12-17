@@ -50,6 +50,13 @@ a.btn{display:inline-block;text-decoration:none;font:inherit;border:1px solid va
 .chip{border-radius:99px}.chip.on{background:var(--hl);color:var(--hlx);border-color:var(--hl);font-weight:600}
 .locked h4,.pc h4{font-size:14px;margin:12px 0 6px}.vlist .hero{height:200px}
 .pc .hero{height:200px;aspect-ratio:auto}
+.dts{align-items:flex-start;gap:18px}.dtb{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.wh{display:flex;align-items:center;justify-content:center;gap:4px;width:190px;padding:0 14px;border-radius:16px;position:relative;overflow:hidden;background:linear-gradient(180deg,#041019 0%,#12405f 50%,#041019 100%);box-shadow:inset 0 0 0 2px #1d5c86,inset 0 8px 14px #0008,inset 0 -8px 14px #0008}
+.wh::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,#ffffff22 0 2px,transparent 2px 9px) left/7px 100% no-repeat,repeating-linear-gradient(180deg,#ffffff22 0 2px,transparent 2px 9px) right/7px 100% no-repeat}
+.wh::after{content:"";position:absolute;left:12px;right:12px;top:72px;height:36px;border-top:2px solid #f4d836;border-bottom:2px solid #f4d836;border-radius:6px;background:#f4d8361c;pointer-events:none}
+.wh .col{height:180px;width:70px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;padding:72px 0;perspective:260px;outline-offset:-3px}.wh .col::-webkit-scrollbar{display:none}
+.wh .it{height:36px;line-height:36px;text-align:center;color:#fff;font-size:22px;font-weight:700;scroll-snap-align:center;cursor:pointer;user-select:none;will-change:transform}
+.wh .cl{color:#f4d836;font-size:22px;font-weight:700}.wh.bad{box-shadow:inset 0 0 0 2px var(--er)}
 .card.doc{position:relative}.card.doc .doc-head{display:block;min-height:76px;padding-right:96px}.card.doc .doc-head .logo{position:absolute;top:10px;right:10px;width:auto;height:auto;max-height:72px;max-width:84px;object-fit:contain}.card.doc table{min-width:0}@media(min-width:700px){.card.doc .doc-head{padding-right:200px}.card.doc .doc-head .logo{max-height:80px;max-width:180px}}.doc-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.logo{max-height:80px;max-width:240px;object-fit:contain}
 .wordmark{font-weight:700;border:2px solid var(--ac);color:var(--ac);padding:6px 12px;border-radius:6px}
 .bad{outline:2px solid var(--er);outline-offset:1px;border-color:var(--er)}.row.bad,.svc-grid.bad{border:2px solid var(--er);border-radius:8px;padding:6px;outline:none}
@@ -154,7 +161,7 @@ async function go(v){S.view=v;$('nav').innerHTML=tabs().map(([k,l])=>`<button cl
 async function loadQuotes(){
   S.Q=await run(sb.from('quotes').select('*,customer:profiles!quotes_customer_id_fkey(name,company_name,phone),sales:profiles!quotes_assigned_sales_id_fkey(name),quote_items(*),quote_fees(*)').order('created_at',{ascending:false}));
   S.isc={};if(S.p.role!='member'){(await run(sb.from('quote_item_sales_cost').select('*'))).forEach(x=>S.isc[x.item_id]=x.sales_cost)}}
-function render(){const v=S.view,f={mine:vMine,cases:vCases,new:vNew,profile:vProfile,profit:vProfit,prices:vPrices,audit:vAudit,users:vUsers,detail:vDetail}[v];$('app').innerHTML=f?f():''}
+function render(){const v=S.view,f={mine:vMine,cases:vCases,new:vNew,profile:vProfile,profit:vProfit,prices:vPrices,audit:vAudit,users:vUsers,detail:vDetail}[v];$('app').innerHTML=f?f():'';initWheels()}
 
 // ---------- 計價（僅用於預覽；正式金額由資料庫計算）----------
 function days(s,e){if(!s||!e||s>e)return[];const r=[];for(let d=new Date(s+'T00:00:00');fmt(d)<=e&&r.length<61;d.setDate(d.getDate()+1))r.push(fmt(d));return r}
@@ -224,7 +231,7 @@ function v2(){const B=S.B,rush=isRush(B.s),bad=k=>B.bad&&B.bad[k]?' bad':'';
   const tiles=Object.keys(SVC).map(n=>{const v=SVC[n],on=B.needs.includes(n),im=okUrl(CFG.serviceImages&&CFG.serviceImages[n]);
     return`<label class="svc${on?' on':''}"><input type="checkbox" ${on?'checked':''} onchange="toggleNeed('${n}',this.checked)">${im?`<img src="${esc(im)}" alt="">`:`<span class="ic">${v.ic}</span>`}<b>${n}</b><span class="mu">${v.d}</span></label>`}).join('');
   return`<div class="card notice"><p>低消：低消可由不同租借品項加總計算，詳情請洽客服</p><p>請於活動 7 天前預訂</p><p>註：工作繁忙 請提早預約，七日內 “急單” 另收10% 處理費</p></div>
-<div class="card"><h3>活動需求</h3><div class="row"><label>開始（日期與時間） <input class="${(bad('s')+' '+bad('st')).trim()}" type="datetime-local" step="1800" value="${B.s&&B.st?B.s+'T'+B.st:''}" onchange="setDT('s',this.value)"></label><label>結束（日期與時間） <input id="ed" class="${(bad('e')+' '+bad('et')).trim()}" type="datetime-local" step="1800" value="${B.e&&B.et?B.e+'T'+B.et:''}" onchange="setDT('e',this.value)"></label></div>
+<div class="card"><h3>活動需求</h3><div class="row dts"><div class="dtb"><b>開始</b><input class="${bad('s').trim()}" type="date" value="${B.s}" onchange="setD('s',this.value)"><span class="mu">時間（上下滾動選擇）</span>${wheel('s',B.st,bad('st'))}</div><div class="dtb"><b>結束</b><input id="ed" class="${bad('e').trim()}" type="date" value="${B.e}" onchange="setD('e',this.value)"><span class="mu">時間（上下滾動選擇）</span>${wheel('e',B.et,bad('et'))}</div></div>
 <p class="wn" id="rushNote" style="${rush?'':'display:none'}"><b>所選日期在七日內，屬「急單」，另收 10% 處理費。</b></p>
 <div class="row"><label>預估人數 <input class="${bad('people').trim()}" type="number" min="1" value="${esc(B.people)}" oninput="S.B.people=this.value"></label><label style="flex:1;min-width:260px">活動地點 <input class="${bad('loc').trim()}" style="width:100%" value="${esc(B.loc)}" oninput="S.B.loc=this.value" placeholder="縣市、場地名稱"></label></div>
 <label>活動簡介<br><textarea rows="3" oninput="S.B.brief=this.value" placeholder="活動性質、流程、有無表演或致詞…">${esc(B.brief)}</textarea></label>
@@ -236,6 +243,20 @@ function toggleEty(n){const a=S.B.etys.filter(x=>x!=n);S.B.etys=(a.length==S.B.e
 function toggleAllNeeds(on){S.B.needs=on?Object.keys(SVC):[];render()}
 const WORK_CATS=['教會現場','演唱會','公家部門活動規劃','公關企劃','校園藝文活動','節慶演出','講座','春酒尾牙','婚宴','駐唱演出','戶外錄音','電視直播轉播'];
 const worksUrl=c=>(CFG.site||'site/')+'#/works'+(WORK_CATS.includes(c)?'/'+encodeURIComponent(c):'');
+
+/* ---- 滾輪式時間選擇（半小時為單位）---- */
+const WH=36,pad2=n=>String(n).padStart(2,'0');
+function wheel(k,t,bd){const[h,m]=(t||(k=='e'?'17:00':'09:00')).split(':').map(Number),it=a=>a.map(x=>`<div class="it">${pad2(x)}</div>`).join('');
+  return`<div class="wh${bd||''}" data-k="${k}" data-h="${h||0}" data-m="${m>=30?1:0}" role="group" aria-label="${k=='s'?'開始':'結束'}時間"><div class="col" data-t="h" tabindex="0" aria-label="時">${it([...Array(24).keys()])}</div><span class="cl">:</span><div class="col" data-t="m" tabindex="0" aria-label="分">${it([0,30])}</div></div>`}
+function wheel3d(c){const c0=c.scrollTop/WH,n=c.children.length;for(let i=Math.max(0,Math.floor(c0)-4);i<=Math.min(n-1,Math.ceil(c0)+4);i++){const d=i-c0,a=Math.max(-70,Math.min(70,d*-32));const el=c.children[i];el.style.transform=`rotateX(${a}deg) scale(${1-Math.min(Math.abs(d),3)*.07})`;el.style.opacity=Math.max(.25,1-Math.abs(d)*.3)}}
+function initWheels(){document.querySelectorAll('.wh').forEach(w=>{const cols=[...w.querySelectorAll('.col')];let tm;
+  cols[0].scrollTop=+w.dataset.h*WH;cols[1].scrollTop=+w.dataset.m*WH;cols.forEach(wheel3d);
+  const commit=()=>{const t=pad2(Math.round(cols[0].scrollTop/WH))+':'+(Math.round(cols[1].scrollTop/WH)?'30':'00');if(w.dataset.k=='s')S.B.st=t;else S.B.et=t};
+  cols.forEach(c=>{c.addEventListener('scroll',()=>{wheel3d(c);clearTimeout(tm);tm=setTimeout(commit,120)},{passive:true});
+    c.addEventListener('click',e=>{const it=e.target.closest('.it');if(it)c.scrollTo({top:[...c.children].indexOf(it)*WH,behavior:'smooth'})});
+    c.addEventListener('keydown',e=>{if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();c.scrollBy({top:(e.key=='ArrowDown'?1:-1)*WH,behavior:'smooth'})}})});
+  commit()})}
+function setD(k,v){const B=S.B;if(k=='s'){B.s=v;if(v&&(!B.e||B.e<v)){B.e=v;const ed=$('ed');if(ed)ed.value=v}const r=$('rushNote');if(r)r.style.display=v&&isRush(v)?'':'none'}else B.e=v}
 function setDT(k,v){const B=S.B,d=(v||'').slice(0,10);let t=(v||'').slice(11,16);if(t){const m=+t.slice(3,5);t=t.slice(0,3)+(m<30?'00':'30');const el=event&&event.target;if(el&&el.type=='datetime-local')el.value=d+'T'+t}
   if(k=='s'){B.s=d;B.st=t;if(d&&(!B.e||B.e<d)){B.e=d;B.et=t}const ed=$('ed');if(ed)ed.value=B.e&&B.et?B.e+'T'+B.et:'';const r=$('rushNote');if(r)r.style.display=d&&isRush(d)?'':'none'}
   else{B.e=d;B.et=t}}
