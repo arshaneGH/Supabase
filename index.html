@@ -271,9 +271,10 @@ function wCommit(w){let v=wRead(w);const[Y,M,D,h,m]=v,dc=w.querySelectorAll('.co
   B[k]=ds;B[k+'t']=ts;
   if(k=='s'){const r=$('rushNote');if(r)r.style.display=isRush(ds)?'':'none';
     const we=document.querySelector('.dw[data-k="e"]');if(we&&(!B.e||B.e+B.et<ds+ts)){B.e=ds;B.et=ts;wSet(we,v);we.classList.remove('un')}}}
+const tick=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
 function initWheels(){document.querySelectorAll('.dw').forEach(w=>{const v=w.dataset.v.split(',').map(Number);let tm;wSet(w,v);
   w.querySelectorAll('.col').forEach(c=>{
-    c.addEventListener('scroll',()=>{wheel3d(c);if(w._q)return;clearTimeout(tm);tm=setTimeout(()=>wCommit(w),130)},{passive:true});
+    c.addEventListener('scroll',()=>{wheel3d(c);if(w._q)return;const ix=Math.round(c.scrollTop/WH);if(ix!==c._ix){c._ix=ix;tick()}clearTimeout(tm);tm=setTimeout(()=>wCommit(w),130)},{passive:true});
     c.addEventListener('click',e=>{const it=e.target.closest('.it');if(it)c.scrollTo({top:[...c.children].indexOf(it)*WH,behavior:'smooth'})});
     c.addEventListener('keydown',e=>{if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();c.scrollBy({top:(e.key=='ArrowDown'?1:-1)*WH,behavior:'smooth'})}})})})}
 function setDT(k,v){const B=S.B,d=(v||'').slice(0,10);let t=(v||'').slice(11,16);if(t){const m=+t.slice(3,5);t=t.slice(0,3)+(m<30?'00':'30');const el=event&&event.target;if(el&&el.type=='datetime-local')el.value=d+'T'+t}
