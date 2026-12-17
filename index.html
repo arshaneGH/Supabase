@@ -166,7 +166,7 @@ async function go(v){S.view=v;$('nav').innerHTML=tabs().map(([k,l])=>`<button cl
 async function loadQuotes(){
   S.Q=await run(sb.from('quotes').select('*,customer:profiles!quotes_customer_id_fkey(name,company_name,phone),sales:profiles!quotes_assigned_sales_id_fkey(name),quote_items(*),quote_fees(*)').order('created_at',{ascending:false}));
   S.isc={};if(S.p.role!='member'){(await run(sb.from('quote_item_sales_cost').select('*'))).forEach(x=>S.isc[x.item_id]=x.sales_cost)}}
-function render(){const v=S.view,f={mine:vMine,cases:vCases,new:vNew,profile:vProfile,profit:vProfit,prices:vPrices,audit:vAudit,users:vUsers,detail:vDetail}[v];$('app').innerHTML=f?f():'';initWheels()}
+function render(){const v=S.view,f={mine:vMine,cases:vCases,new:vNew,profile:vProfile,profit:vProfit,prices:vPrices,audit:vAudit,users:vUsers,detail:vDetail}[v];if(v=='new')S.B.max=Math.max(S.B.max||0,S.B.step);$('app').innerHTML=f?f():'';initWheels();syncHash()}
 
 // ---------- 計價（僅用於預覽；正式金額由資料庫計算）----------
 function days(s,e){if(!s||!e||s>e)return[];const r=[];for(let d=new Date(s+'T00:00:00');fmt(d)<=e&&r.length<61;d.setDate(d.getDate()+1))r.push(fmt(d));return r}
@@ -270,7 +270,27 @@ function wCommit(w){let v=wRead(w);const[Y,M,D,h,m]=v,dc=w.querySelectorAll('.co
   w.classList.remove('un');const k=w.dataset.k,B=S.B,ds=`${v[0]}-${pad2(v[1])}-${pad2(v[2])}`,ts=pad2(v[3])+':'+(v[4]?'30':'00');
   B[k]=ds;B[k+'t']=ts;
   if(k=='s'){const r=$('rushNote');if(r)r.style.display=isRush(ds)?'':'none';
-    const we=document.querySelector('.dw[data-k="e"]');if(we&&(!B.e||B.e+B.et<ds+ts)){B.e=ds;B.et=ts;wSet(we,v);we.classList.remove('un')}}}
+    const we=document.querySelector('.dw[data-k="e"]');if(we&&(!B.e||B.e+B.et<ds+ts)){B.e=ds;B.et=ts;wSet(we,v);we.classList.remove('un')}}
+  if(B.type=='rental'&&B.step==4)refreshAvail()}
+const tickX=0;
+
+/* ---- 每個階段有自己的網址；瀏覽器上一頁／下一頁 = 頁面上的上一步／下一步 ---- */
+const STG={1:'start',2:'info',3:'packages',4:'items',5:'quote'};let hashInit=false;
+function hashOf(){const v=S.view;if(v=='new'){const B=S.B;return B.step==1||!B.type?'#/new/start':`#/new/${B.type}/${STG[B.step]}`}if(v=='detail')return'#/detail/'+(S.D?.id||'');return'#/'+v}
+function syncHash(){if(!S.user||!S.view)return;const h=hashOf();if(location.hash===h)return;try{history[hashInit?'pushState':'replaceState'](null,'',h);hashInit=true}catch(e){}}
+function fixHash(){try{history.replaceState(null,'',hashOf())}catch(e){}}
+async function onPop(){if(!S.user||!S.p)return;const h=location.hash,m=h.match(/^#\/new\/(?:start|(event|rental)\/(info|packages|items|quote))$/),dm=h.match(/^#\/detail\/(.+)$/),vm=h.match(/^#\/([a-z]+)$/);
+  if(m){const tgt=m[1]?{info:2,packages:3,items:4,quote:5}[m[2]]:1;
+    if(m[1]&&S.B.type!=m[1])return fixHash();
+    if(S.view!='new')await go('new');
+    const B=S.B,cur=B.step;
+    if(tgt<cur){if(cur==5){await editQ();if(S.B.step==5)return fixHash()}if(S.B.step>tgt)step(tgt)}
+    else if(tgt>cur&&tgt<=(B.max||0)){if(cur==1)pickType(B.type);else if(cur==2)await infoNext();else if(cur==3)pkNext();else if(cur==4)await makeQuote()}
+    if(S.B.step!=tgt||S.view!='new')fixHash();return}
+  if(dm){if(S.Q.find(x=>x.id==dm[1]))return viewQ(dm[1]);return go(tabs()[0][0])}
+  if(vm&&tabs().some(t=>t[0]==vm[1]))return go(vm[1]);
+  fixHash()}
+addEventListener('popstate',()=>act(onPop));
 const tick=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
 function initWheels(){document.querySelectorAll('.dw').forEach(w=>{const v=w.dataset.v.split(',').map(Number);let tm;wSet(w,v);
   w.querySelectorAll('.col').forEach(c=>{
@@ -326,14 +346,14 @@ function v4(){const B=S.B,ev=B.type=='event',ds=eqDays(),g={};
     return`<tr><td><div class="pi">${thumb(e)}${esc(e.name)}</div></td><td>${ev?M(p.session_price)+' ／場':M(p.weekday_price)+' 平日 · '+M(p.holiday_price)+' 假日'}</td><td>${a?`<span class="bd ${a.a<=0?'er':a.a<3?'wn':'ok'}">可用 ${a.a}</span>`+(a.t?` <span class="mu">另有 ${a.t} 件在待確認報價中</span>`:''):'—'}</td><td><input type="number" min="0" max="99" value="${B.it[e.id]||0}" oninput="S.B.it['${e.id}']=+this.value;updTot()"></td></tr>`}).join('')).join('');
   const fr=S.fees.map(f=>`<tr><td>${esc(f.name)}</td><td>${M(f.default_amount)}</td><td></td><td><input type="number" min="0" max="99" value="${B.fe[f.id]||0}" oninput="S.B.fe['${f.id}']=+this.value;updTot()"></td></tr>`).join('');
   const top=ev?`<p class="mu">活動時間 ${esc(B.s+' '+B.st)} ~ ${esc(B.e+' '+B.et)}　地點 ${esc(B.loc)}　預估 ${esc(B.people)} 人。已依建議配置帶入器材，您可以加選麥克風、譜架、樂器、耳機監聽、地板監聽等小型器材。</p>`
-   :`<div class="row"><label>開始 <input type="date" value="${B.s}" onchange="S.B.s=this.value;if(!S.B.e||S.B.e<S.B.s)S.B.e=S.B.s;refreshAvail()"></label><label>結束 <input type="date" value="${B.e}" onchange="S.B.e=this.value;refreshAvail()"></label><span class="mu">${ds.length?`共 ${ds.length} 天，含假日 ${ds.filter(isH).length} 天`:'請先選擇日期，才會檢查庫存'}</span></div>`;
+   :`<div class="row dts"><div class="dtb"><b>開始（取件）</b>${wheel('s','')}</div><div class="dtb"><b>結束（歸還）</b>${wheel('e','')}</div></div><p class="mu">${ds.length?`共 ${ds.length} 天，含假日 ${ds.filter(isH).length} 天`:'請先滾動選擇日期，才會檢查庫存'}（按日計費，時間僅供預約參考）</p>`;
   return`<div class="card"><h3>${ev?'器材細節':'選擇器材'}</h3>${top}${ev?lockedBox():''}<table><tr><th>器材</th><th>${ev?'價格（按場計費）':'價格（按日計費）'}</th><th>該期間庫存</th><th>數量</th></tr>${rows}${S.p.role!='member'?`<tr><th colspan="4">附加費用</th></tr>${fr}`:''}</table>
 <label>${ev?'說明（其他想補充的器材、現場狀況、特殊需求）':'備註'}<br><textarea rows="3" oninput="S.B.note=this.value">${esc(B.note)}</textarea></label>
 ${B.err&&B.step==4?`<p class="er" id="err2"><b>⚠ ${esc(B.err)}</b></p>`:''}<div class="row"><span class="tot" id="tot4">預估 ${M(draftDoc().total)}</span><span class="sp"></span><button onclick="step(${ev?(B.needs.some(n=>NEEDS[n])?3:2):1})">上一步</button><button onclick="saveForLater()">💾 儲存</button><button class="pr" onclick="makeQuote()">產生報價</button></div></div>`}
 function lockedBox(){const L=S.eq.filter(e=>e.event_selectable===false&&S.B.it[e.id]>0);
   return`<div class="locked"><h4>配置包含的主要設備</h4><p class="mu">舞台、混音器、喇叭、燈具等大型設備依建議配置提供，無法自行選擇；如需調整請洽客服。</p>${L.length?`<div class="grid">${L.map(e=>`<div class="pi">${thumb(e)}<span>${esc(e.name)} ×${S.B.it[e.id]}</span></div>`).join('')}</div>`:'<p class="mu">（尚未套用建議配置）</p>'}<h4>可自行加選的器材</h4></div>`}
 function updTot(){const e=$('tot4');if(e)e.textContent='預估 '+M(draftDoc().total)}
-async function makeQuote(){const B=S.B;if(!eqDays().length)return failTo('請填寫正確的日期區間');
+async function makeQuote(){const B=S.B;if(!eqDays().length)return failTo('請填寫正確的日期區間');if(B.type=='rental'&&B.st&&B.et&&B.s+'T'+B.st>=B.e+'T'+B.et)return failTo('結束時間必須晚於開始時間');
   const sel=S.eq.filter(e=>B.it[e.id]>0);if(!sel.length)return failTo('請至少選擇一項器材');
   const bad=sel.find(e=>S.av[e.id]&&B.it[e.id]>S.av[e.id].a);if(bad)return failTo('「'+bad.name+'」在這段期間庫存不足，請調整數量或日期');B.err='';if(S.p.role=='member')S.myContact=await contactName();step(5)}
 
@@ -349,7 +369,7 @@ function savedDoc(q){const ev=q.type=='event',it=q.intake||{},un=i=>ev?M(i.sessi
 function docHtml(d){const ev=d.type=='event',rows=d.items.concat(d.fees).map(i=>`<tr><td>${esc(i.name)}</td><td>${esc(i.unit)}</td><td class="r">×${i.qty}</td><td class="r">${M(i.line)}</td></tr>`).join('');
   const kv=(k,v)=>v?`<tr><td class="mu" style="width:110px">${k}</td><td>${v}</td></tr>`:'';
   const png=d.signed&&/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(d.signed.img||'');
-  return`<div class="card doc"><div class="doc-head"><h3>報價單　${esc(d.no)}</h3>${logoHtml()}</div><table style="min-width:0">${kv('客戶（甲方）',esc(d.cust))}${kv('銷售窗口',esc(d.sales))}${kv('服務類型',ev?'活動演出（按場計費）':'器材租賃（按日計費）')}${kv(ev?'活動時間':'日期',ev?esc(d.s+' '+(d.st||''))+' ~ '+esc(d.e+' '+(d.et||'')):esc(d.s)+(d.e!=d.s?' ~ '+esc(d.e):''))}${ev?kv('活動類型',esc(d.ety))+kv('活動地點',esc(d.loc))+kv('預估人數',esc(d.people))+kv('服務需求',esc((d.needs||[]).join('、')))+kv('建議配置',esc(d.tier))+kv('活動簡介',nl(d.brief)):''}${kv(ev?'說明':'備註',nl(d.note))}</table>
+  return`<div class="card doc"><div class="doc-head"><h3>報價單　${esc(d.no)}</h3>${logoHtml()}</div><table style="min-width:0">${kv('客戶（甲方）',esc(d.cust))}${kv('銷售窗口',esc(d.sales))}${kv('服務類型',ev?'活動演出（按場計費）':'器材租賃（按日計費）')}${kv(ev?'活動時間':'日期',ev?esc(d.s+' '+(d.st||''))+' ~ '+esc(d.e+' '+(d.et||'')):(d.st&&d.et?esc(d.s+' '+d.st)+' ~ '+esc(d.e+' '+d.et):esc(d.s)+(d.e!=d.s?' ~ '+esc(d.e):'')))}${ev?kv('活動類型',esc(d.ety))+kv('活動地點',esc(d.loc))+kv('預估人數',esc(d.people))+kv('服務需求',esc((d.needs||[]).join('、')))+kv('建議配置',esc(d.tier))+kv('活動簡介',nl(d.brief)):''}${kv(ev?'說明':'備註',nl(d.note))}</table>
 <table style="margin-top:10px"><tr><th>項目</th><th>單價</th><th class="r">數量</th><th class="r">小計</th></tr>${rows}<tr><td colspan="3" class="r"><b>預估總額</b></td><td class="r tot">${M(d.total)}</td></tr></table>
 <p class="er"><b>網站提供之金額僅提供預估參考，最終價格以專人洽詢為主。</b></p>
 ${d.fees.length?'':'<p class="er">上述報價尚未加上架設與拆卸、現場技術人員、運送等費用。</p>'}
@@ -363,7 +383,7 @@ function v5(){const B=S.B,me=S.p.role=='member';
 <div class="row noprint">${B.saved?'':'<button onclick="saveForLater()">💾 儲存，稍後再編輯</button>'}${me?`<button class="pr" onclick="openSign()">同意並簽名</button><button onclick="chat()">與銷售員對話</button>`:`<button class="pr" onclick="sendSales()">建立報價</button>`}<button onclick="dlDoc()">下載</button><button onclick="window.print()">列印</button><button onclick="editQ()">重新修改訂單</button><button onclick="cancelDraft()">取消</button></div>${S.signing?signPanel():''}${S.contact?contactPanel():''}`}
 
 // ---------- 送出、簽名、聯絡 ----------
-const intakeObj=()=>S.B.type=='event'?{people:+S.B.people||null,needs:S.B.needs,brief:S.B.brief,start_time:S.B.st,end_time:S.B.et,event_types:S.B.etys,event_type:S.B.etys.join('、'),tier:S.pk.filter(x=>S.B.pks.includes(x.id)).map(x=>x.name).join('、')||null}:null;
+const intakeObj=()=>S.B.type!='event'?(S.B.st&&S.B.et?{start_time:S.B.st,end_time:S.B.et}:null):{people:+S.B.people||null,needs:S.B.needs,brief:S.B.brief,start_time:S.B.st,end_time:S.B.et,event_types:S.B.etys,event_type:S.B.etys.join('、'),tier:S.pk.filter(x=>S.B.pks.includes(x.id)).map(x=>x.name).join('、')||null};
 async function saveDraft(){const B=S.B,ev=B.type=='event';if(B.saved)return B.saved;
   const items=S.eq.filter(e=>B.it[e.id]>0).map(e=>({equipment_id:e.id,quantity:+B.it[e.id]})),fees=feeList().filter(f=>B.fe[f.id]>0).map(f=>({fee_type_id:f.id,quantity:+B.fe[f.id]}));
   const id=await run(sb.rpc('rpc_create_quote',{p_type:B.type,p_start:B.s,p_end:B.e,p_session_count:1,p_location:ev?B.loc:null,p_requirements:B.note||null,p_items:items,p_fees:fees,p_customer_id:B.cust||null,p_source:B.from||null}));
@@ -421,8 +441,9 @@ function copyQ(id){const q=S.Q.find(x=>x.id==id),it=q.intake||{},b=newB();b.type
 
 // ---------- 報價列表 ----------
 const sum=q=>q.quote_items.map(i=>esc(i.name_snapshot)+' ×'+i.quantity).join('、');
+const contactCard=()=>{const c=CFG.contact;return`<div class="card"><h3>需要協助？聯絡客服</h3><p class="mu">報價、訂單或活動規劃的問題，歡迎隨時聯絡我們。</p><div class="row"><a class="btn pr" href="tel:${esc(c.phone)}">☎ 電話 ${esc(c.phone)}</a><a class="btn" href="${esc(c.line)}" target="_blank" rel="noopener">LINE 諮詢</a><a class="btn" href="mailto:${esc(c.email)}">Email ${esc(c.email)}</a></div></div>`};
 function vMine(){const rows=S.Q.map(q=>`<tr><td>${q.quote_no}</td><td>${typ(q)}</td><td>${q.start_date} ~ ${q.end_date}</td><td>${esc(q.event_location)||'<span class="mu">—</span>'}</td><td>${badge(q.status)}${q.status=='formal'&&q.valid_until?`<div class="mu">有效至 ${q.valid_until}</div>`:''}</td><td class="r">${M(q.total)}</td><td class="r"><button onclick="viewQ('${q.id}')">檢視</button> ${q.status=='formal'?`<button class="pr" onclick="confirmQ('${q.id}')">確認成立訂單</button> `:''}<button onclick="copyQ('${q.id}')">複製為新報價</button>${['submitted','processing','formal'].includes(q.status)?` <button onclick="cancelQ('${q.id}')">取消</button>`:''}</td></tr>`).join('');
-  return`<h2>我的報價</h2>${draftsHtml()}<div class="card"><table><tr><th>單號</th><th>類型</th><th>日期</th><th>活動地點</th><th>狀態</th><th class="r">金額</th><th></th></tr>${rows||'<tr><td colspan="7" class="mu">還沒有報價。到「新增報價」建立第一張。</td></tr>'}</table></div>`}
+  return`<h2>我的報價</h2>${draftsHtml()}<div class="card"><table><tr><th>單號</th><th>類型</th><th>日期</th><th>活動地點</th><th>狀態</th><th class="r">金額</th><th></th></tr>${rows||'<tr><td colspan="7" class="mu">還沒有報價。到「新增報價」建立第一張。</td></tr>'}</table></div>${contactCard()}`}
 const confirmQ=id=>act(async()=>{await run(sb.rpc('rpc_confirm_order',{p_quote:id}));toast('訂單已成立，通知信寄出中');sb.functions.invoke('notify-quote',{body:{quote_id:id,kind:'member_confirmed'}}).then(mailFail).catch(()=>mailFail({error:1}));await go('mine')});
 const cancelQ=id=>confirm('確定取消這張報價？')&&act(async()=>{await run(sb.rpc('rpc_cancel_quote',{p_quote:id}));await go(S.view)});
 
