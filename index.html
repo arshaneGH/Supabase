@@ -148,11 +148,11 @@ async function loadCatalog(){
 
 // ---------- 導覽 ----------
 const isBoss=()=>['owner','super_admin'].includes(S.p?.role),canSell=()=>['sales','owner'].includes(S.p?.role); // 老闆也可以接單
-function tabs(){const r=S.p?.role;
-  if(r=='member')return[['mine','我的報價'],['new','新增報價'],['profile','我的資料']];
-  if(r=='sales')return[['cases','案件'],['prices','價格與成本'],['new','替客戶報價'],['profile','我的資料']];
+function tabs(){const role=S.p?.role;
+  if(role=='member')return[['mine','我的報價'],['new','新增報價'],['profile','我的資料']];
+  if(role=='sales')return[['cases','案件'],['prices','價格與成本'],['new','替客戶報價'],['profile','我的資料']];
   const t=[['profit','營運與利潤'],['cases','全部案件'],['prices','價格與成本']];
-  if(r=='super_admin')t.push(['audit','稽核紀錄'],['users','帳號與角色']);return t.concat([['profile','我的資料']])}
+  if(role=='super_admin')t.push(['audit','稽核紀錄'],['users','帳號與角色']);return t.concat([['profile','我的資料']])}
 async function go(v){S.view=v;$('nav').innerHTML=tabs().map(([k,l])=>`<button class="${k==v?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   await act(async()=>{
     if(v=='mine'||v=='cases'){await loadQuotes();await loadDrafts()}
